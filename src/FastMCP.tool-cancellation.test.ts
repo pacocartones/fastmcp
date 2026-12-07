@@ -334,6 +334,44 @@ describe("Tool Execution AbortSignal and Cancellation", () => {
     });
   });
 
+  it("does not time out a tool whose timeoutMs is beyond the timer range", async () => {
+    const aborted: Record<string, boolean> = {};
+
+    await runWithTestServer({
+      run: async ({ client }) => {
+        for (const name of ["infinite", "huge"]) {
+          const result = await client.callTool({ arguments: {}, name });
+
+          expect(result).toEqual({
+            content: [{ text: "done", type: "text" }],
+          });
+          expect(aborted[name]).toBe(false);
+        }
+      },
+      server: async () => {
+        const server = new FastMCP({ name: "Test", version: "1.0.0" });
+
+        for (const [name, timeoutMs] of [
+          ["infinite", Infinity],
+          ["huge", 2 ** 31],
+        ] as const) {
+          server.addTool({
+            execute: async (_args, context) => {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+              aborted[name] = context.signal.aborted;
+              return "done";
+            },
+            name,
+            parameters: z.object({}),
+            timeoutMs,
+          });
+        }
+
+        return server;
+      },
+    });
+  });
+
   it("detaches the abort listener when a tool throws synchronously", async () => {
     let sourceSignal: AbortSignal | undefined;
     const compose = vi.spyOn(AbortSignal, "any");
