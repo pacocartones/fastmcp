@@ -283,4 +283,45 @@ describe("FastMCP Completions", () => {
       },
     });
   });
+
+  it("answers -32603 when a completer throws an error with its own code", async () => {
+    const complete = async (): Promise<never> => {
+      throw Object.assign(new Error("Upstream is unavailable"), { code: 14 });
+    };
+    const server = new FastMCP({ name: "Test", version: "1.0.0" });
+    server.addPrompt({
+      arguments: [{ complete, name: "arg" }],
+      load: async () => ({ messages: [] }),
+      name: "failing-prompt",
+    });
+    server.addResourceTemplate({
+      arguments: [{ complete, name: "id" }],
+      load: async () => ({ text: "unused" }),
+      name: "failing-template",
+      uriTemplate: "failing://{id}",
+    });
+
+    await runWithTestServer({
+      run: async ({ client }) => {
+        for (const ref of [
+          { name: "failing-prompt", type: "ref/prompt" as const },
+          { type: "ref/resource" as const, uri: "failing://{id}" },
+        ]) {
+          await expect(
+            client.complete({
+              argument: {
+                name: ref.type === "ref/prompt" ? "arg" : "id",
+                value: "x",
+              },
+              ref,
+            }),
+          ).rejects.toMatchObject({
+            code: ErrorCode.InternalError,
+            message: expect.stringContaining("Upstream is unavailable"),
+          });
+        }
+      },
+      server,
+    });
+  });
 });
