@@ -61,7 +61,6 @@ export async function fromOpenAPI(
   // collision renames only the tool that collided, never a later one.
   const generatedNames = new Set(names.values());
   const renamedTools: { from: string; to: string }[] = [];
-  const renamedResources: { from: string; to: string }[] = [];
 
   for (const route of selected) {
     const name = names.get(route);
@@ -93,18 +92,14 @@ export async function fromOpenAPI(
       route.method === "get" &&
       isEligibleForResource(route, sharedDefs)
     ) {
-      const finalName = registerResource(
+      registerResource(
         server,
         route,
         name,
         parameterMap,
         flatSchema.required,
         execOptions,
-        generatedNames,
       );
-      if (finalName !== name) {
-        renamedResources.push({ from: name, to: finalName });
-      }
       continue;
     }
 
@@ -174,13 +169,6 @@ export async function fromOpenAPI(
     );
   }
 
-  if (renamedResources.length > 0) {
-    console.warn(
-      `fromOpenAPI: renamed ${renamedResources.length} resource(s) whose name was already taken on the server: ` +
-        renamedResources.map(({ from, to }) => `${from} -> ${to}`).join(", "),
-    );
-  }
-
   if (renamedTools.length > 0) {
     console.warn(
       `fromOpenAPI: renamed ${renamedTools.length} tool(s) whose name was already taken on the server: ` +
@@ -201,31 +189,8 @@ function registerResource(
     Parameters<typeof executeRequest>[0],
     "args" | "bodyEncoding" | "wholeBodyKey"
   >,
-  generatedNames: Set<string>,
-): string {
-  const { kind } = buildResourceMapping(
-    route,
-    name,
-    parameterMap,
-    requiredKeys,
-  );
-  // A generated name colliding with a resource or template already on the
-  // server becomes `name_2`, `name_3`, ... instead of silently replacing it,
-  // as tools do (see #589). The URI follows the final name.
-  const finalName = uniqueName(
-    name,
-    (candidate) =>
-      (kind === "resource"
-        ? server.hasResource(candidate)
-        : server.hasResourceTemplate(candidate)) ||
-      (candidate !== name && generatedNames.has(candidate)),
-  );
-  const mapping = buildResourceMapping(
-    route,
-    finalName,
-    parameterMap,
-    requiredKeys,
-  );
+): void {
+  const mapping = buildResourceMapping(route, name, parameterMap, requiredKeys);
   const description = route.summary ?? `GET ${route.path}`;
 
   if (mapping.kind === "resource") {
@@ -233,11 +198,11 @@ function registerResource(
       description,
       load: async (_auth, context) =>
         executeResourceRequest({ ...execOptions, args: {}, context }),
-      name: finalName,
+      name,
       uri: mapping.uri,
     });
 
-    return finalName;
+    return;
   }
 
   server.addResourceTemplate({
@@ -257,11 +222,9 @@ function registerResource(
         context,
       });
     },
-    name: finalName,
+    name,
     uriTemplate: mapping.uriTemplate,
   });
-
-  return finalName;
 }
 
 /**
