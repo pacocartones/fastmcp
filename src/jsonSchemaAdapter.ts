@@ -201,9 +201,8 @@ async function compileSchema(
  * `maximum` and `minimum`. AJV has no draft-04 meta-schema, and the MCP SDK
  * client compiles output schemas with an AJV that rejects the boolean form, so
  * a draft-04 schema is rewritten to draft-07, and both validated and
- * advertised in that form. Draft-04 also names a schema with `id`, which is
- * `$id` since draft-06 and which both AJVs refuse to compile. Those are the
- * only changes it needs: draft-06 and draft-07 otherwise only add keywords.
+ * advertised in that form. The bounds are the only change it needs: draft-06
+ * and draft-07 only add keywords.
  */
 function fromDraft04(schema: JsonSchemaObject): JsonSchemaObject {
   const dialect = schema.$schema
@@ -215,7 +214,7 @@ function fromDraft04(schema: JsonSchemaObject): JsonSchemaObject {
   }
 
   return {
-    ...(withDollarIds(withNumericBounds(schema)) as JsonSchemaObject),
+    ...(withNumericBounds(schema) as JsonSchemaObject),
     $schema: "http://json-schema.org/draft-07/schema#",
   };
 }
@@ -286,44 +285,6 @@ function unwrapDefault(value: unknown): unknown {
 }
 
 /**
- * Renames the draft-04 `id` of a schema and its subschemas to `$id`, and
- * returns the copy. Only where a schema is expected: AJV registers a `$id`
- * wherever it finds one, so an `id` in a keyword it does not know, such as
- * `x-examples`, stays as it is. A schema that is a `$ref` loses its `id`:
- * draft-04 ignores what stands beside a `$ref`, and a `$id` there would change
- * what the reference points to.
- */
-function withDollarIds(value: unknown, isSchemaMap = false): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => withDollarIds(item));
-  }
-
-  if (!value || typeof value !== "object") {
-    return value;
-  }
-
-  const node = Object.fromEntries(
-    Object.entries(value).map(([key, child]) => {
-      if (isSchemaMap || SUBSCHEMA_KEYS.has(key)) {
-        return [key, withDollarIds(child)];
-      }
-
-      return key === "dependencies" || SCHEMA_MAP_KEYS.has(key)
-        ? [key, withDollarIds(child, true)]
-        : [key, child];
-    }),
-  );
-
-  if (isSchemaMap || typeof node.id !== "string") {
-    return node;
-  }
-
-  const { id, ...rest } = node;
-
-  return typeof rest.$ref === "string" ? rest : { ...rest, $id: id };
-}
-
-/**
  * `exclusiveMaximum: true` moves the `maximum` into the keyword, and `false`
  * is dropped, as is a flag without a bound.
  */
@@ -391,22 +352,6 @@ const SCHEMA_MAP_KEYS = new Set([
   "dependentSchemas",
   "patternProperties",
   "properties",
-]);
-
-/** Keys whose values are a schema or a list of schemas. */
-const SUBSCHEMA_KEYS = new Set([
-  "additionalItems",
-  "additionalProperties",
-  "allOf",
-  "anyOf",
-  "contains",
-  "else",
-  "if",
-  "items",
-  "not",
-  "oneOf",
-  "propertyNames",
-  "then",
 ]);
 
 /** Keys whose values are instance data rather than schemas. */
