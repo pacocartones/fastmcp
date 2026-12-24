@@ -320,7 +320,7 @@ function withDollarIds(value: unknown, isSchemaMap = false): unknown {
 
   const { id, ...rest } = node;
 
-  return typeof rest.$ref === "string" ? rest : { ...rest, $id: id };
+  return { ...rest, $id: id };
 }
 
 /**
