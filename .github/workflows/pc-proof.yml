@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit ts fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/c158-df1-proof5"]
+permissions:
+  contents: read
+env:
+  KIT: ts
+  BASE: "f8195504c84ac58fcd7a50bc19099beecf4a7920"
+  RED: "0e8a91324bbb80e76ca6cf9925a00f1d0a4e12d4"
+  GREEN: "ec2d140b23e8a38aaf38200698fd7081077beca1"
+  REVERT: "5886911707cbf7c050509357a5f8e16c0678548b"
+  MUTATION: "6655ed29a46906590a18274e1ba4906bd2688006"
+  SETUP: "npm install -g pnpm@9 && pnpm install"
+  RUNNER: "npx vitest run"
+  TEST: "src/jsonSchemaAdapter.test.ts -t \"draft-04 id|output schema is draft-04\""
+  REASON: "\"id\"|\\$id"
+  REPEAT: "10"
+  SUITE: "pnpm lint && pnpm test"
+  CASES: "cases.ts"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "ec2d140b23e8a38aaf38200698fd7081077beca1", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: "24"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
