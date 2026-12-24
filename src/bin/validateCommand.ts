@@ -24,14 +24,6 @@ export const DEFAULT_TYPE_CHECK_OPTIONS = [
 ];
 
 /**
- * Whether tsc needs `allowJs` to read `file`. Set for these files only: under
- * a TypeScript server, `allowJs` would also change how the JavaScript files it
- * imports are typed.
- */
-const isJavaScriptFile = (file: string): boolean =>
-  /\.(?:[cm]?js|jsx)$/i.test(file);
-
-/**
  * The script that `fastmcp validate` runs to check a server file can be
  * imported.
  *
@@ -83,13 +75,7 @@ export const buildTypeCheckCommand = (
   "tsc",
   "--noEmit",
   ...(strict ? ["--strict"] : []),
-  ...(project
-    ? ["--project", project]
-    : [
-        ...DEFAULT_TYPE_CHECK_OPTIONS,
-        ...(isJavaScriptFile(file) ? ["--allowJs"] : []),
-        file,
-      ]),
+  ...(project ? ["--project", project] : [...DEFAULT_TYPE_CHECK_OPTIONS, file]),
 ];
 
 /**
@@ -104,17 +90,10 @@ export const buildTypeCheckCommand = (
  * switched off: validating a file should leave the project untouched. Disable
  * declaration output options too, since they may rely on composite's implicit
  * `declaration: true`; `declarationDir` takes a path, so `null` unsets it.
- *
- * A JavaScript file needs `allowJs`, which tsc refuses together with
- * `isolatedDeclarations`. It may also be the build output of the project,
- * outside its `rootDir`.
  */
 export const buildTypeCheckProject = (tsconfig: string, file: string): string =>
   JSON.stringify({
     compilerOptions: {
-      ...(isJavaScriptFile(file)
-        ? { allowJs: true, isolatedDeclarations: false, rootDir: null }
-        : {}),
       composite: false,
       declarationDir: null,
       declarationMap: false,
