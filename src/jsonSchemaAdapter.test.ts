@@ -290,9 +290,104 @@ test("converts draft-04 bounds in subschemas, not in fields or data named like t
   }
 });
 
+test("converts the draft-04 ids of a schema whose refs use them to $id", async () => {
+  const schema = jsonSchemaAdapter({
+    $schema: "http://json-schema.org/draft-04/schema#",
+    definitions: {
+      name: { id: "#name", type: "string" },
+      size: { id: "size.json", type: "number" },
+    },
+    id: "http://example.com/order.json",
+    properties: {
+      // A property, an enum value and an unknown keyword can hold an `id` too.
+      id: { type: "string" },
+      kind: { enum: [{ id: "a" }] },
+      // Draft-04 ignores the keywords beside a $ref.
+      label: { $ref: "#/definitions/name", id: "http://example.com/label" },
+      name: { $ref: "#name" },
+      size: { $ref: "http://example.com/size.json" },
+      tags: { items: [{ id: "tag.json", type: "string" }], type: "array" },
+    },
+    type: "object",
+    "x-examples": { first: { id: "1" }, second: { id: "1", name: "b" } },
+  });
+
+  await expect(toJsonSchema(schema)).resolves.toEqual({
+    $id: "http://example.com/order.json",
+    $schema: "http://json-schema.org/draft-07/schema#",
+    definitions: {
+      name: { $id: "#name", type: "string" },
+      size: { $id: "size.json", type: "number" },
+    },
+    properties: {
+      id: { type: "string" },
+      kind: { enum: [{ id: "a" }] },
+      label: { $ref: "#/definitions/name" },
+      name: { $ref: "#name" },
+      size: { $ref: "http://example.com/size.json" },
+      tags: { items: [{ $id: "tag.json", type: "string" }], type: "array" },
+    },
+    type: "object",
+    "x-examples": { first: { id: "1" }, second: { id: "1", name: "b" } },
+  });
+
+  const valid = {
+    id: "7",
+    kind: { id: "a" },
+    label: "x",
+    name: "y",
+    size: 1,
+    tags: ["z"],
+  };
+  await expect(schema["~standard"].validate(valid)).resolves.toEqual({
+    value: valid,
+  });
+
+  for (const input of [
+    { id: 7 },
+    { label: 1 },
+    { name: 1 },
+    { size: "1" },
+    { tags: [1] },
+  ]) {
+    const invalid = await schema["~standard"].validate(input);
+    expect(invalid.issues?.length).toBeGreaterThan(0);
+  }
+});
+
+test.each([
+  ["additionalItems", (item: object) => ({ additionalItems: item, items: [] })],
+  ["additionalProperties", (item: object) => ({ additionalProperties: item })],
+  ["allOf", (item: object) => ({ allOf: [item] })],
+  ["anyOf", (item: object) => ({ anyOf: [item] })],
+  ["contains", (item: object) => ({ contains: item })],
+  ["definitions", (item: object) => ({ definitions: { item } })],
+  ["dependencies", (item: object) => ({ dependencies: { a: ["b"], c: item } })],
+  ["if", (item: object) => ({ else: item, if: item, then: item })],
+  ["items", (item: object) => ({ items: item })],
+  ["not", (item: object) => ({ not: { not: item } })],
+  ["oneOf", (item: object) => ({ oneOf: [item] })],
+  ["patternProperties", (item: object) => ({ patternProperties: { x: item } })],
+  ["properties", (item: object) => ({ properties: { items: item } })],
+  ["propertyNames", (item: object) => ({ propertyNames: item })],
+])("removes an unused draft-04 id under %s", async (_keyword, wrap) => {
+  const schema = jsonSchemaAdapter({
+    $schema: "http://json-schema.org/draft-04/schema#",
+    properties: { value: wrap({ id: "item.json", minimum: 0 }) },
+    type: "object",
+  });
+
+  await expect(toJsonSchema(schema)).resolves.toEqual({
+    $schema: "http://json-schema.org/draft-07/schema#",
+    properties: { value: wrap({ minimum: 0 }) },
+    type: "object",
+  });
+});
+
 test("lists and calls a tool whose output schema is draft-04", async () => {
   const draft04 = {
     $schema: "http://json-schema.org/draft-04/schema#",
+    id: "http://example.com/bounded.json",
     properties: {
       n: { exclusiveMaximum: true, maximum: 5, type: "number" },
     },
@@ -305,6 +400,18 @@ test("lists and calls a tool whose output schema is draft-04", async () => {
     name: "bounded",
     outputSchema: jsonSchemaAdapter(draft04),
     parameters: jsonSchemaAdapter(draft04),
+  });
+  // The client must not check this result against the schema above.
+  server.addTool({
+    execute: async () => ({ text: "ok" }),
+    name: "same-id",
+    outputSchema: jsonSchemaAdapter({
+      $schema: draft04.$schema,
+      id: draft04.id,
+      properties: { text: { type: "string" } },
+      required: ["text"],
+      type: "object",
+    }),
   });
   const port = await getTestPort();
   const client = new Client({ name: "Draft-04 client", version: "1.0.0" });
@@ -327,6 +434,8 @@ test("lists and calls a tool whose output schema is draft-04", async () => {
       name: "bounded",
     });
     expect(result.structuredContent).toEqual({ n: 4 });
+    const sameId = await client.callTool({ name: "same-id" });
+    expect(sameId.structuredContent).toEqual({ text: "ok" });
     const invalidResult = await client.callTool({
       arguments: { n: 5 },
       name: "bounded",
