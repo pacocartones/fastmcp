@@ -304,7 +304,7 @@ function withDollarIds(value: unknown, isSchemaMap = false): unknown {
 
   const node = Object.fromEntries(
     Object.entries(value).map(([key, child]) => {
-      if (isSchemaMap || SUBSCHEMA_KEYS.has(key)) {
+      if (isSchemaMap || !SCHEMA_MAP_KEYS.has(key)) {
         return [key, withDollarIds(child)];
       }
 
