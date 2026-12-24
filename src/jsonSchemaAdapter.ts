@@ -343,7 +343,7 @@ function withDollarIds(
 
   const { id, ...rest } = node;
 
-  return keepIds && typeof rest.$ref !== "string" ? { ...rest, $id: id } : rest;
+  return typeof rest.$ref !== "string" ? { ...rest, $id: id } : rest;
 }
 
 /**
