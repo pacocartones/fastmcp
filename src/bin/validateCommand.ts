@@ -117,7 +117,7 @@ export const buildTypeCheckProject = (tsconfig: string, file: string): string =>
         ? {
             allowJs: true,
             isolatedDeclarations: false,
-            rootDir: parse(file).root,
+            rootDir: null,
           }
         : {}),
       composite: false,
