@@ -464,6 +464,56 @@ describe("the structure check script", () => {
 });
 
 describe("fastmcp validate", () => {
+  it.each([
+    ["with no tsconfig.json", undefined],
+    ["under a tsconfig.json without allowJs", {}],
+    [
+      "built from a project with rootDir and isolatedDeclarations",
+      { declaration: true, isolatedDeclarations: true, rootDir: "src" },
+    ],
+  ])(
+    "validates a JavaScript server %s",
+    { timeout: 60_000 },
+    async (_, compilerOptions) => {
+      const project = await makeTemporaryDirectory();
+      const validate = (file: string) =>
+        execaNode(join(import.meta.dirname, "fastmcp.ts"), ["validate", file], {
+          cwd: project,
+          env: { npm_config_offline: "true" },
+          nodeOptions: ["--import", resolveTsxLoader(import.meta.filename)!],
+          reject: false,
+          timeout: 45_000,
+        });
+      // Supplies `npx tsc`.
+      await symlink(
+        join(import.meta.dirname, "..", "..", "node_modules"),
+        join(project, "node_modules"),
+        "junction",
+      );
+      if (compilerOptions) {
+        await writeFile(
+          join(project, "tsconfig.json"),
+          JSON.stringify({ compilerOptions, include: ["src"] }),
+        );
+      }
+      await writeFile(
+        join(project, "server.mjs"),
+        'export const name = "server";\n',
+      );
+      await writeFile(join(project, "broken.mjs"), "export const = 1;\n");
+
+      const [valid, broken] = await Promise.all([
+        validate("server.mjs"),
+        validate("broken.mjs"),
+      ]);
+
+      expect(valid.stderr).not.toContain("error TS");
+      expect(valid.stdout).toContain("All validations passed");
+      expect(broken.exitCode).toBe(1);
+      expect(broken.stderr).toContain("broken.mjs(1,14): error TS");
+    },
+  );
+
   it(
     "validates a server with FastMCP installed only in the child project",
     { timeout: 60_000 },
