@@ -642,8 +642,7 @@ default. Declare `$schema` to use another draft, such as
 `"http://json-schema.org/draft-07/schema#"` for draft-07's array form of
 `items`.
 A draft-04 schema is converted to draft-07, and advertised that way: its
-boolean `exclusiveMinimum` and `exclusiveMaximum` become numbers, and an
-`id` is removed, or becomes `$id` if a `$ref` uses it.
+boolean `exclusiveMinimum` and `exclusiveMaximum` become numbers.
 
 Works for `outputSchema` too. Note that FastMCP advertises input schemas with
 `additionalProperties: false`, whatever your schema said — the same treatment
