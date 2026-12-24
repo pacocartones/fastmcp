@@ -6523,7 +6523,14 @@ export class FastMCP<
           read.catch(() => {});
           const result = await Promise.race([read, closed]);
           if (!result || result.done) break;
-          res.write(result.value);
+          if (!res.write(result.value)) {
+            // The client reads more slowly than the route produces. Wait for
+            // the socket, or the rest of the body piles up in memory.
+            const drained = new Promise<void>((resolve) => {
+              res.once("drain", resolve);
+            });
+            await Promise.race([drained, closed]);
+          }
         }
       } finally {
         res.off("close", resolveClosed);
