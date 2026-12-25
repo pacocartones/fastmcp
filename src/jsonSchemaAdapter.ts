@@ -260,8 +260,8 @@ function refersToId(value: unknown, base?: object): boolean {
       if (target !== undefined) {
         return true;
       }
-    } catch {
-      // A pointer that cannot be decoded, such as `#/100%`, leads to nothing.
+    } catch (error) {
+      throw error;
     }
   } else if (typeof id === "string" && !id.startsWith("#")) {
     base = value;
