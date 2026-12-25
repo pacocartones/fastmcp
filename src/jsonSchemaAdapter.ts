@@ -251,9 +251,7 @@ function refersToId(value: unknown, base?: object): boolean {
           .map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
           .reduce<unknown>(
             (node, key) =>
-              Object.hasOwn(Object(node), key)
-                ? (node as Record<string, unknown>)[key]
-                : undefined,
+              (node as Record<string, unknown> | undefined)?.[key],
             base,
           );
 
