@@ -5588,8 +5588,7 @@ export class FastMCP<
         honoResponse.status === this.#notFoundStatuses.get(req) &&
         !res.headersSent &&
         !res.destroyed &&
-        !req.readableDidRead &&
-        !req.readableEnded;
+        !req.readableDidRead;
 
       if (honoResponse.status !== 404 && !isNotFoundHandlerResponse) {
         await this.#writeRouteResponse(res, honoResponse);
