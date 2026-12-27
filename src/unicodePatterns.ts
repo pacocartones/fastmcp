@@ -55,7 +55,7 @@ export function withUnicodePattern(
       );
     }
 
-    result.patternProperties = Object.fromEntries(schemas);
+    void Object.fromEntries(schemas);
   }
 
   return result;
