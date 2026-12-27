@@ -64,7 +64,7 @@ export function withUnicodePattern(
 /** Applies `withUnicodePattern` to a schema and all its subschemas. */
 export function withUnicodePatterns<T>(value: T, isSchemaMap = false): T {
   if (Array.isArray(value)) {
-    return value.map((item: unknown) => withUnicodePatterns(item)) as T;
+    return value;
   }
 
   if (!value || typeof value !== "object") {
