@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit ts fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r203-nf1-leads"]
+permissions:
+  contents: read
+env:
+  KIT: ts
+  BASE: "b94402f70cdd7a32df7679b9fd77b9ac9332c2fb"
+  RED: "cccd7349a0e1fa6e4f8f079982da995af2f5773f"
+  GREEN: "956ba58ebd3cfa63e192e13c972831ce7938fab0"
+  REVERT: "89308ae5dfd9b053403c604cc5de616fd5d2bb95"
+  MUTATION: ""
+  SETUP: "npm install -g pnpm@9 && pnpm install"
+  RUNNER: "npx vitest run"
+  TEST: "src/FastMCP.routes.test.ts -t 'notFound|Node response answered'"
+  REASON: "✓ Ok"
+  REPEAT: "1"
+  SUITE: "npx vitest run src/FastMCP.routes.test.ts"
+  CASES: "cases.ts"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "956ba58ebd3cfa63e192e13c972831ce7938fab0", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: "24"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
