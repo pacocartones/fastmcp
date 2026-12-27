@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit ts fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/c215-nf1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: ts
+  BASE: "b94402f70cdd7a32df7679b9fd77b9ac9332c2fb"
+  RED: "08ca9f9f592fb2dc09cb51cbb18dac2f1cecc996"
+  GREEN: "3816bea257855e48246daf820f86d5b7fed8b6d4"
+  REVERT: "e1acb64bbd6b48fad44bf97959c3f5e48da2bf47"
+  MUTATION: ""
+  SETUP: "npm install -g pnpm@9 && pnpm install"
+  RUNNER: "npx vitest run"
+  TEST: "src/FastMCP.routes.test.ts -t 'does not hide the built-in endpoints|does not hide /health'"
+  REASON: "✓ Ok"
+  REPEAT: "10"
+  SUITE: "pnpm lint && pnpm test"
+  CASES: "cases.ts"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "3816bea257855e48246daf820f86d5b7fed8b6d4", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: "24"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
