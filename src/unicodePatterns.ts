@@ -77,7 +77,7 @@ export function withUnicodePatterns<T>(value: T, isSchemaMap = false): T {
         return [key, withUnicodePatterns(child)];
       }
 
-      return DATA_KEYS.has(key)
+      return key === "none"
         ? [key, child]
         : [key, withUnicodePatterns(child, SCHEMA_MAP_KEYS.has(key))];
     }),
