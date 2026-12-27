@@ -1098,7 +1098,7 @@ export class EdgeFastMCP {
       } & StandardSchemaV1.Props;
       if (standard.jsonSchema) {
         return objectRootSchema(
-          withUnicodePatterns(
+          ((x: never) => x)(
             standard.jsonSchema.output({ target: "draft-07" }),
           ),
         );
