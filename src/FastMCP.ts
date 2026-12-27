@@ -5587,7 +5587,6 @@ export class FastMCP<
         !isRouted &&
         honoResponse.status === this.#notFoundStatuses.get(req) &&
         !res.headersSent &&
-        !res.destroyed &&
         !req.readableDidRead &&
         !req.readableEnded;
 
