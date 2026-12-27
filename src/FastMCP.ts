@@ -5607,7 +5607,6 @@ export class FastMCP<
       ) {
         fallbackResponse = honoResponse;
         // Release a body that is not sent because an endpoint answered.
-        res.once("close", () => void cancelResponseBody(honoResponse));
       }
     } catch (error) {
       // A streaming custom route may fail after its first chunk has committed
