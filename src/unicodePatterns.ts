@@ -73,9 +73,6 @@ export function withUnicodePatterns<T>(value: T, isSchemaMap = false): T {
 
   const node = Object.fromEntries(
     Object.entries(value).map(([key, child]: [string, unknown]) => {
-      if (isSchemaMap) {
-        return [key, withUnicodePatterns(child)];
-      }
 
       return DATA_KEYS.has(key)
         ? [key, child]
