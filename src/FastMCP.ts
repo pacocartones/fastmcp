@@ -5585,7 +5585,7 @@ export class FastMCP<
       // Node response or read the request body, or the client has gone.
       const isNotFoundHandlerResponse =
         !isRouted &&
-        honoResponse.status === this.#notFoundStatuses.get(req) &&
+        this.#notFoundStatuses.has(req) &&
         !res.headersSent &&
         !res.destroyed &&
         !req.readableDidRead &&
