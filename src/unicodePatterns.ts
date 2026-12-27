@@ -51,7 +51,7 @@ export function withUnicodePattern(
       // Two keys can become the same one, and both rules still apply.
       schemas.set(
         name,
-        schemas.has(name) ? { allOf: [schemas.get(name), child] } : child,
+        child,
       );
     }
 
