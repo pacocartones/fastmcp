@@ -1549,3 +1549,101 @@ test("a route that calls c.notFound() keeps its response, and an unknown path st
     },
   });
 });
+
+test("a notFound handler that answers 200 does not hide the built-in endpoints", async () => {
+  const released = Promise.withResolvers<void>();
+
+  await runWithTestServer({
+    run: async ({ port }) => {
+      const health = await fetch(`http://localhost:${port}/health`);
+      expect(await health.text()).toBe("✓ Ok");
+      // The page that was not sent does not stay open.
+      await released.promise;
+
+      const ready = await fetch(`http://localhost:${port}/ready`);
+      expect(await ready.json()).toMatchObject({ status: "ready" });
+
+      const metadata = await fetch(
+        `http://localhost:${port}/.well-known/oauth-protected-resource`,
+      );
+      expect(await metadata.json()).toMatchObject({
+        resource: "https://example.com/mcp",
+      });
+
+      const page = await fetch(`http://localhost:${port}/settings`);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toBe("text/html");
+      expect(await page.text()).toBe("<h1>App</h1>");
+
+      const posted = await fetch(`http://localhost:${port}/health`, {
+        body: "ping",
+        method: "POST",
+      });
+      expect(posted.status).toBe(200);
+      expect(await posted.text()).toBe("ping");
+    },
+    server: async () => {
+      const server = new FastMCP({
+        name: "Test",
+        oauth: {
+          enabled: true,
+          protectedResource: {
+            authorizationServers: ["https://auth.example.com"],
+            resource: "https://example.com/mcp",
+          },
+        },
+        version: "1.0.0",
+      });
+
+      server.getApp().notFound(async (c) => {
+        if (c.req.method === "POST") {
+          return c.text(await c.req.text());
+        }
+
+        const page = new ReadableStream<Uint8Array>(
+          {
+            cancel: () => released.resolve(),
+            pull(controller) {
+              controller.enqueue(new TextEncoder().encode("<h1>App</h1>"));
+              controller.close();
+            },
+          },
+          { highWaterMark: 0 },
+        );
+
+        return c.body(page, 200, { "Content-Type": "text/html" });
+      });
+
+      return server;
+    },
+  });
+});
+
+test("middleware that replaces the default 404 with a page does not hide /health", async () => {
+  await runWithTestServer({
+    run: async ({ port }) => {
+      const health = await fetch(`http://localhost:${port}/health`);
+      expect(await health.text()).toBe("✓ Ok");
+
+      const page = await fetch(`http://localhost:${port}/settings`);
+      expect(page.status).toBe(200);
+      expect(await page.text()).toBe("App");
+    },
+    server: async () => {
+      const server = new FastMCP({
+        name: "Test",
+        version: "1.0.0",
+      });
+
+      server.getApp().use("*", async (c, next) => {
+        await next();
+
+        if (c.res.status === 404) {
+          c.res = new Response("App");
+        }
+      });
+
+      return server;
+    },
+  });
+});
