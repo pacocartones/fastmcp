@@ -5584,7 +5584,6 @@ export class FastMCP<
       // The endpoints below cannot answer once the handler has written to the
       // Node response or read the request body, or the client has gone.
       const isNotFoundHandlerResponse =
-        !isRouted &&
         honoResponse.status === this.#notFoundStatuses.get(req) &&
         !res.headersSent &&
         !res.destroyed &&
